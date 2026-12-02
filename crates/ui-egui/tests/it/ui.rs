@@ -2455,3 +2455,62 @@ fn unused_document_tab_space_moves_and_maximizes_the_integrated_window() {
     support::input::one_frame(&mut h, [egui::Event::PointerMoved(empty + egui::vec2(20.0, 0.0))]);
     assert!(h.output().viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag));
 }
+
+#[cfg(windows)]
+#[test]
+fn windows_client_leave_keeps_the_maximize_hover() {
+    use craft::ui::runtime::windows::WindowHost;
+    use craft::window::Button;
+    use craft::window::native::{CaptionEvent, Hits};
+    use craft::window::policy::{self, Backend, Desktop, Os, Runtime, TitleBarPref, WindowKind};
+    use craft::window::system::FakeSystem;
+    use egui::{Event, ViewportId};
+
+    let system = std::sync::Arc::new(FakeSystem::default());
+    let fake = system.clone();
+    let size = egui::vec2(1400.0, 900.0);
+    let origin = egui::pos2(50.0, 70.0);
+    let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
+        let desktop = Desktop { kind: Default::default(), ssd: None, gtk_theme: None, icon_theme: None };
+        let frame = policy::decide(Os::Windows, Runtime::Native, Backend::X11, &desktop, WindowKind::Main, TitleBarPref::Integrated, None);
+        let spec = craft::ui::InstallSpec::new(Default::default(), fake).frame(frame);
+        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN)).unwrap();
+        craft::ui::testing::windows::set_os(&cc.egui_ctx, Os::Windows);
+        let mut app = crate::control::new_app();
+        app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+        app
+    });
+    h.input_mut().viewports.entry(ViewportId::ROOT).or_default().inner_rect = Some(egui::Rect::from_min_size(origin, size));
+    h.run_steps(4);
+    let minimize = h.get_by_label("Minimize").rect().center();
+    let maximize = h.get_by_label("Maximize").rect().center();
+    let sink = WindowHost::of(&h.ctx).install_hit_sink(ViewportId::ROOT);
+
+    system.set_pointer(Some((origin + maximize.to_vec2()).into()));
+    sink.caption(CaptionEvent::Hover(Button::Maximize));
+    support::input::one_frame(&mut h, [Event::PointerMoved(minimize), Event::PointerGone]);
+    assert_eq!(h.ctx.pointer_hover_pos(), Some(maximize), "the native caption owns the pointer after a client leave");
+    support::input::one_frame(&mut h, [Event::PointerGone]);
+    assert_eq!(h.ctx.pointer_hover_pos(), Some(maximize), "a delayed client leave keeps that hover");
+
+    system.set_pointer(Some((origin + minimize.to_vec2()).into()));
+    sink.caption(CaptionEvent::Leave);
+    support::input::one_frame(&mut h, [Event::PointerGone, Event::PointerMoved(minimize)]);
+    assert_eq!(h.ctx.pointer_hover_pos(), Some(minimize), "a real client move keeps its position");
+
+    system.set_pointer(Some([0.0, 0.0]));
+    support::input::one_frame(&mut h, [Event::PointerGone]);
+    assert_eq!(h.ctx.pointer_hover_pos(), None, "leaving the window clears hover");
+
+    h.input_mut().viewports.entry(ViewportId::ROOT).or_default().maximized = Some(true);
+    h.run_steps(4);
+    let restore = h.get_by_label("Restore").rect().center();
+    system.set_pointer(Some((origin + restore.to_vec2()).into()));
+    sink.caption(CaptionEvent::Hover(Button::Maximize));
+    support::input::one_frame(&mut h, [Event::PointerGone]);
+    assert_eq!(h.ctx.pointer_hover_pos(), Some(restore), "the same native caption opens Restore in a maximized window");
+
+    let press = Event::PointerButton { pos: minimize, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE };
+    support::input::one_frame(&mut h, [press, Event::PointerGone]);
+    assert_eq!(h.ctx.pointer_hover_pos(), Some(minimize), "a client press followed by leave stays with the pressed control");
+}

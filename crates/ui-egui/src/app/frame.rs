@@ -37,6 +37,8 @@ impl PdfCraftApp {
             let commands = crate::commands::catalog::command_input(self, ctx);
             FrameInput::new(self.root_env(ctx)).commands(commands).host(self.host.clone())
         });
+        #[cfg(windows)]
+        keep_maximize_hover(ctx, raw);
         self.last_frame_active = self.active_ids().map(|(_, id)| id);
     }
 
@@ -81,5 +83,34 @@ impl PdfCraftApp {
         if self.host.lang() != lang {
             self.host = std::sync::Arc::new(self.host.with_lang(lang));
         }
+    }
+}
+
+#[cfg(windows)]
+fn keep_maximize_hover(ctx: &egui::Context, raw: &mut egui::RawInput) {
+    use craft::ui::runtime::windows::{WindowHit, WindowHost};
+    use craft::window::Button;
+    use craft::window::policy::Frame;
+    use egui::Event;
+
+    if !raw.focused || raw.viewport_id != egui::ViewportId::ROOT || ctx.input(|input| input.pointer.any_down()) {
+        return;
+    }
+    if raw.events.iter().any(|event| matches!(event, Event::Touch { .. } | Event::PointerButton { pressed: true, .. })) {
+        return;
+    }
+    // Windows routes Maximize and Restore outside the client area for Snap Layouts. A client leave
+    // can follow the shared native hover event even though the pointer is still on the button.
+    let Some(leave @ Event::PointerGone) =
+        raw.events.iter_mut().rev().find(|event| matches!(event, Event::PointerGone | Event::PointerMoved(_) | Event::PointerButton { .. }))
+    else {
+        return;
+    };
+    let windows = WindowHost::of(ctx);
+    if matches!(windows.frame(), Frame::Integrated(_))
+        && let Some(at) = windows.pointer_in(raw.viewport_id)
+        && windows.caption_regions(raw.viewport_id).and_then(|regions| regions.hit(at)) == Some(WindowHit::Caption(Button::Maximize))
+    {
+        *leave = Event::PointerMoved(at);
     }
 }

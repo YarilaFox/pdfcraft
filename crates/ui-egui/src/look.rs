@@ -49,6 +49,11 @@ pub(crate) fn sizes() -> &'static Arc<AppSizes> {
         ];
         let mut sizes = AppSizes::default();
         sizes.all.extend(values.into_iter().map(|(path, value)| (path.to_owned(), SizeValue::Number(value))));
+        sizes.comfortable.extend(
+            [("typography.label.size", 13.0), ("typography.caption.size", 11.0), ("space.gap.item", 8.0)]
+                .into_iter()
+                .map(|(path, value)| (path.to_owned(), SizeValue::Number(value))),
+        );
         Arc::new(sizes)
     })
 }

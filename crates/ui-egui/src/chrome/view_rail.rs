@@ -108,12 +108,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
 
     ui.add_space(group_gap);
     let (zoom_rect, _) = ui.allocate_exact_size(egui::vec2(most, field_height), egui::Sense::hover());
-    // The rail has room for whole percents; the view keeps its exact zoom until a typed one replaces it.
-    let shown = view.canvas_view().map(|mut canvas| {
-        canvas.zoom = (canvas.zoom * 100.0).round().max(1.0) / 100.0;
-        canvas
-    });
-    let field = ZoomField::new("Zoom", shown, page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
+    let field = ZoomField::new("Zoom", view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
     if let Some(edited) = field.view.committed() {
         view.apply_canvas_view(edited);
     }

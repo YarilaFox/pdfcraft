@@ -8,7 +8,7 @@ use craft::theme::{AppSizes, ColorToken, GripSeed, Mode, ShapeSeed, SizeValue, T
 const CONTROL_HEIGHT: f32 = 28.0;
 /// The width of the navigation rail, in points.
 const RAIL_WIDTH: f32 = 56.0;
-/// The side of an icon, in points: the same in a bar, a rail, a row and the floating toolbar.
+/// The side of an icon outside the navigation rail, in points.
 const ICON: f32 = 16.0;
 /// The weight of an icon's lines, as a share of its side: a point and a hair at [`ICON`].
 const ICON_STROKE: f32 = 0.067;
@@ -61,6 +61,19 @@ pub(crate) fn sizes() -> &'static Arc<AppSizes> {
         );
         Arc::new(sizes)
     })
+}
+
+/// Size overrides for the navigation rail, away from the floating toolbar and the rest of the interface.
+pub(crate) fn navigation_rail_sizes() -> Arc<AppSizes> {
+    static SIZES: OnceLock<Arc<AppSizes>> = OnceLock::new();
+    SIZES
+        .get_or_init(|| {
+            let mut sizes = (**sizes()).clone();
+            sizes.all.insert("size.rail.button".to_owned(), SizeValue::Number(36.0));
+            sizes.all.insert("size.icon.lg".to_owned(), SizeValue::Number(20.0));
+            Arc::new(sizes)
+        })
+        .clone()
 }
 
 /// The theme PdfCraft opens with.

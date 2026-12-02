@@ -44,6 +44,32 @@ fn home_shows_welcome_and_tools() {
     assert!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open…").count() >= 1, "Open stays reachable");
 }
 
+#[test]
+fn all_tools_header_keeps_its_title_and_actions_on_one_line() {
+    let h = harness(|_| {});
+    let panel = h.get_by_role_and_label(egui::accesskit::Role::TabPanel, "All tools").rect();
+    let expand = h.get_by_role_and_label(egui::accesskit::Role::Button, "Expand all tools").rect();
+    let close = h.get_by_role_and_label(egui::accesskit::Role::Button, "Close All tools").rect();
+    let heading = painted_text(&h)
+        .into_iter()
+        .filter(|(text, elided, rect)| text == "All tools" && !elided && panel.contains(rect.center()))
+        .min_by(|(_, _, a), (_, _, b)| a.center().distance(expand.center()).total_cmp(&b.center().distance(expand.center())))
+        .expect("the All tools heading is painted inside the Tools panel")
+        .2;
+    let expand_inset = expand.left() - panel.left();
+    let close_inset = panel.right() - close.right();
+    eprintln!(
+        "All tools panel {panel:?}, title {heading:?}, Expand {expand:?}, Close {close:?}, start/end insets {expand_inset:.1}/{close_inset:.1} pt"
+    );
+    assert!(expand.right() < heading.left() && heading.right() < close.left(), "the controls leave the title in the middle");
+    assert!((heading.center().x - panel.center().x).abs() <= 4.0, "the title is horizontally centered in the panel");
+    assert!(
+        (expand.center().y - close.center().y).abs() <= 1.0 && (heading.center().y - close.center().y).abs() <= 3.0,
+        "the title and actions share one line"
+    );
+    assert!((10.0..=20.0).contains(&close_inset) && (expand_inset - close_inset).abs() <= 1.0, "the actions use matching compact insets");
+}
+
 /// Open stands on the document tabs' line, the mode tabs' labels on the menus' line, and the rail's controls share its middle.
 #[test]
 fn chrome_controls_line_up() {
@@ -63,6 +89,10 @@ fn chrome_controls_line_up() {
     let print = rect(Role::Button, "Print…");
     assert!(print.right() > h.ctx.content_rect().right() - 24.0, "the document buttons {print:?} stand at the bar's end");
     let zoom = rect(Role::SpinButton, "Zoom");
+    let comments = rect(Role::Button, "Comments");
+    assert!((comments.width() - comments.height()).abs() <= 1.0, "the panel buttons are square: {comments:?}");
+    assert!(comments.width() > home.width(), "rail buttons are larger than title bar buttons");
+    assert!((comments.center().x - zoom.center().x).abs() <= 1.0, "panel buttons share the zoom field's middle");
     for label in ["Zoom in", "Next page"] {
         let button = rect(Role::Button, label);
         assert!((button.center().x - zoom.center().x).abs() <= 1.0, "{label} {button:?} is off the zoom field {zoom:?}");
@@ -596,6 +626,43 @@ fn navigation_rail_toggles_between_right_and_left_and_persists() {
     h2.get_by_label("OK").click();
     h2.run_steps(3);
     assert_eq!(side(&mut h2, "rail_side"), "left");
+}
+
+#[test]
+fn expanded_right_pane_keeps_the_collapse_action_at_its_header() {
+    use crate::control::ok;
+    use egui::accesskit::Role;
+    use pdfcraft_ui_egui::Mode;
+    use serde_json::json;
+
+    let (control, rx) = std::sync::mpsc::channel();
+    let mut h = harness(move |app| {
+        app.attach_control(craft::automation::ControlChannel::new(rx), None);
+        app.default_mode = Mode::Read;
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    h.run_steps(4);
+
+    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    h.run_steps(4);
+    h.get_by_label("Alpha section");
+    let collapse = h.get_by_role_and_label(Role::Button, "Collapse column to icons").rect();
+    let close = h.get_by_role_and_label(Role::Button, "Close Bookmarks").rect();
+    assert!((collapse.center().y - close.center().y).abs() < close.height() / 2.0, "the collapse cap sits beside the panel header");
+
+    let reported = ok(&mut h, &control, "ui.inspect", json!({"query": "Collapse column to icons", "role": "Button"}));
+    let id = reported["widgets"][0]["id"].as_str().expect("the rail cap is reported");
+    ok(&mut h, &control, "ui.focus", json!({"id": id}));
+    let focused = ok(&mut h, &control, "ui.inspect", json!({"focused": true}));
+    assert_eq!(focused["widgets"][0]["id"], id);
+    ok(&mut h, &control, "ui.click", json!({"id": id}));
+    h.run_steps(4);
+    assert!(h.query_by_label("Alpha section").is_none(), "the cap collapses the opened pane");
+
+    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    h.run_steps(4);
+    h.get_by_label("Alpha section");
 }
 
 /// Read mode hides the tools, not the navigation panes: the rail's Bookmarks button opens the
@@ -2098,7 +2165,7 @@ fn the_edit_panel_keeps_the_add_update_remove_menu() {
 fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
     // The rail starts on the right; the dock button moves it to the left.
     for on_left in [false, true] {
-        let (width, height) = (1000.0, 560.0);
+        let (width, height) = (480.0, 520.0);
         let mut h = Harness::builder().with_size(egui::vec2(width, height)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {

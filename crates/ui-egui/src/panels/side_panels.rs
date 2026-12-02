@@ -20,7 +20,7 @@ use craft::ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HidePanels,
 use craft::ui::menu::PanelRow;
 use craft::ui::patterns::dock::DockArea;
 use craft::ui::primitives::IconSpec;
-use craft::ui::runtime::env::Env;
+use craft::ui::runtime::env::{Env, ThemeScope};
 use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -469,7 +469,7 @@ impl PanelSpecs<PanelId> for DockSpecs {
             PanelId::Toolbar => crate::hotbar::panel_spec(&self.toolbar_title, self.toolbar_cells),
             PanelId::Document => PanelSpec::new(self.document_title.clone()).canvas(),
             PanelId::Tools => {
-                let spec = PanelSpec::new(self.tools_title.clone()).command(command);
+                let spec = PanelSpec::new(self.tools_title.clone()).command(command).column_header();
                 if self.tools_footer { spec.footer() } else { spec }
             }
             side => {
@@ -514,6 +514,10 @@ impl DockPanels<PanelId> for Panels<'_> {
         if *panel == PanelId::Tools {
             super::tools::footer(self.app, ui);
         }
+    }
+
+    fn square_rail_theme(&self, _: &PanelId) -> Option<ThemeScope> {
+        Some(ThemeScope::new().sizes(crate::look::navigation_rail_sizes()))
     }
 
     fn rail_footer(&mut self, _: &PanelId, ui: &mut Ui, _: &mut BodyCx<'_>) {
@@ -715,6 +719,7 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
     let config = DockConfig::default()
         .native_windows(false)
         .iconic_mode(IconicMode::Rail)
+        .rail_header_only(true)
         .titled_headers(true)
         .tab_close_buttons(true)
         .floating_grip(true)

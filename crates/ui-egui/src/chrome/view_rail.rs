@@ -120,7 +120,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
 
     rail_button(IconButton::command(IconId::new("zoom_in"), "view.zoom.in")).show(ui);
     rail_button(IconButton::command(IconId::new("zoom_out"), "view.zoom.out")).show(ui);
-    IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").show(ui);
+    rail_button(IconButton::command(IconId::new("maximize_2"), "view.fit_toggle")).show(ui);
     rail_button(IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw")).show(ui);
 
     // The rows' marks come from the commands' checked state (the catalog), not from here.

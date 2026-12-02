@@ -591,6 +591,35 @@ fn recent_file(name: &str) -> pdfcraft_ui_egui::RecentFile {
     pdfcraft_ui_egui::RecentFile { name: name.into(), path: format!("/nowhere/{name}"), pages: 1, size: 0 }
 }
 
+#[test]
+fn open_recent_closes_when_accessibility_focus_returns_to_another_file_command() {
+    let (mut h, c) = harness_controlled();
+    h.state_mut().recent.push(recent_file("focus-test.pdf"));
+    h.run_steps(3);
+    support::open_menu(&mut h, "File");
+    support::menu_row(&h, "Open Recent").hover();
+    h.run_steps(4);
+    support::menu_row(&h, "focus-test.pdf");
+
+    ok(&mut h, &c, "ui.key", json!({"key": "ArrowDown"}));
+    let down = ok(&mut h, &c, "ui.inspect", json!({"focused": true}));
+    ok(&mut h, &c, "ui.key", json!({"key": "ArrowUp"}));
+    let up = ok(&mut h, &c, "ui.inspect", json!({"focused": true}));
+    let child_labels = ["focus-test.pdf", "Clear Recent Files"];
+    let down = down["widgets"][0]["label"].as_str().expect("Down leaves a focused child row");
+    let up = up["widgets"][0]["label"].as_str().expect("Up leaves a focused child row");
+    assert!(child_labels.contains(&down) && child_labels.contains(&up) && down != up, "keyboard navigation moves between real child rows");
+
+    let parent = ok(&mut h, &c, "ui.inspect", json!({"query": "Open…", "role": "MenuItem"}));
+    let id = parent["widgets"][0]["id"].as_str().expect("the File menu's Open command");
+    ok(&mut h, &c, "ui.focus", json!({"id": id}));
+    h.run_steps(8);
+    let focused = ok(&mut h, &c, "ui.inspect", json!({"focused": true}));
+    assert_eq!(focused["widgets"][0]["id"], id, "the parent command retains real focus");
+    assert!(h.query_by(|node| node.role() == egui::accesskit::Role::MenuItem && node.label().as_deref() == Some("focus-test.pdf")).is_none());
+    support::menu_row(&h, "Open Recent");
+}
+
 /// Firing Clear Recent Files empties the list, saves the empty list, and says so when there was
 /// nothing to clear.
 #[test]

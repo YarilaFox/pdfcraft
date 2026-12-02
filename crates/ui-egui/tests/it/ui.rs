@@ -44,6 +44,31 @@ fn home_shows_welcome_and_tools() {
     assert!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open…").count() >= 1, "Open stays reachable");
 }
 
+/// Open stands on the document tabs' line, the mode tabs' labels on the menus' line, and the rail's controls share its middle.
+#[test]
+fn chrome_controls_line_up() {
+    use egui::accesskit::Role;
+    let h = harness(|app| app.open_bytes(&egui::Context::default(), "a.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap());
+    let rect = |role, label: &str| h.get_by_role_and_label(role, label).rect();
+    let open = rect(Role::Button, "Open…");
+    let strip = h.get_by_label("Documents").rect();
+    assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the strip {strip:?}");
+    let home = rect(Role::Button, "Home");
+    assert!((home.center().y - strip.center().y).abs() <= 1.0, "Home {home:?} is off the strip {strip:?}");
+    let menu = rect(Role::MenuItem, "View");
+    let search = rect(Role::Button, "Find tools and commands");
+    assert!((menu.center().y - search.center().y).abs() <= 1.0, "the menus {menu:?} are off the search {search:?}");
+    let tab = rect(Role::Tab, "Convert");
+    assert!((menu.center().y - tab.center().y).abs() <= 4.0, "the menus {menu:?} are off the mode tabs {tab:?}");
+    let print = rect(Role::Button, "Print…");
+    assert!(print.right() > h.ctx.content_rect().right() - 24.0, "the document buttons {print:?} stand at the bar's end");
+    let zoom = rect(Role::SpinButton, "Zoom");
+    for label in ["Zoom in", "Next page"] {
+        let button = rect(Role::Button, label);
+        assert!((button.center().x - zoom.center().x).abs() <= 1.0, "{label} {button:?} is off the zoom field {zoom:?}");
+    }
+}
+
 /// Starting the app makes its Home and navigation rail icons available to the renderer.
 #[test]
 fn app_start_registers_its_icons() {
@@ -1972,8 +1997,7 @@ fn short_window_rail_buttons_scroll_clear_of_page_navigation() {
             h.get_by_label("Dock navigation rail on Left").click();
             crate::support::settle(&mut h);
         }
-        // The comfortable-density rail is 50 points wide.
-        let rail_width = 50.0;
+        let rail_width = craft::ui::style::StyleCx::with_root(&h.ctx, |style| style.tokens.size.rail.width);
         let in_rail = |r: egui::Rect| if on_left { r.right() <= rail_width } else { r.left() >= width - rail_width };
         let rail = |h: &Harness<'static, PdfCraftApp>, label: &str| {
             h.query_all_by_label(label).map(|n| n.rect()).find(|r| in_rail(*r)).unwrap_or_else(|| panic!("{label} in the rail"))

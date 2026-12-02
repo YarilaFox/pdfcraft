@@ -574,6 +574,17 @@ impl PdfCraftApp {
                 ("typography.label.size", 13.0),
                 ("typography.caption.size", 11.0),
                 ("space.gap.item", 8.0),
+                // Shared dimensions for the title, mode and navigation bars.
+                ("size.control.md", 28.0),
+                ("size.rail.button", 28.0),
+                ("size.rail.width", 56.0),
+                ("size.icon.md", 16.0),
+                ("size.icon.lg", 16.0),
+                ("size.icon.glyph_md", 16.0),
+                ("stroke.icon", 0.067),
+                ("size.bar.title", 36.0),
+                ("size.bar.tab", 36.0),
+                ("size.bar.options", 44.0),
             ] {
                 sizes.comfortable.insert(path.into(), craft::theme::SizeValue::Number(value));
             }

@@ -604,7 +604,8 @@ fn the_rail_zoom_field_sets_a_typed_zoom() {
     };
     type_zoom(&mut h, "150", Key::Enter);
     assert_eq!((h.state().views[0].fit(), h.state().views[0].zoom()), (Fit::None, 1.5));
-    type_zoom(&mut h, "62.5 %", Key::Enter);
+    let decimal = craft::ui::runtime::env::Env::of_root(&h.ctx).units().zoom_codec().reader().decimal_separator();
+    type_zoom(&mut h, &format!("62{decimal}5 %"), Key::Enter);
     assert_eq!(h.state().views[0].zoom(), 0.625);
     for (typed, key) in [("abc", Key::Enter), ("0", Key::Enter), ("300", Key::Escape)] {
         type_zoom(&mut h, typed, key);

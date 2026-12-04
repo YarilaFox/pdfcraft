@@ -1,0 +1,26 @@
+
+running 21 tests
+test docking::columns::a_dock_sides_total_width_scales_its_columns_within_their_bounds                                ... ok
+test docking::columns::a_columns_bar_is_as_high_as_its_token                                                          ... ok
+test docking::columns::a_docked_stepped_column_takes_the_docks_height_and_its_double_arrow_switches_one_and_two_steps ... ok
+test docking::columns::a_flush_dock_meets_the_canvas                                                                  ... ok
+test docking::columns::a_floating_stepped_windows_left_and_top_edge_drags_keep_the_opposite_edge                      ... ok
+test docking::columns::a_flyout_opened_again_during_its_fade_is_above_the_window_over_it                              ... ok
+test docking::columns::a_flyout_stands_among_the_floating_windows_in_their_order                                      ... ok
+test docking::columns::a_leading_panel_menu_leaves_header_text_and_actions_available_at_both_widths                   ... ok
+test docking::columns::a_menu_opens_from_the_rail_footer                                                              ... ok
+test docking::columns::a_rail_column_steps_in_the_docks_rail_cells                                                    ... ok
+test docking::columns::a_stepped_column_keeps_its_width_while_the_others_scale                                        ... ok
+test docking::columns::a_rail_card_is_inset_alike_on_three_sides_and_keeps_its_steps                                  ... ok
+test docking::columns::an_icon_dragged_out_of_a_collapsed_column_floats_expanded_unless_it_is_the_whole_column        ... ok
+test docking::columns::centered_titled_headers_leave_room_for_the_panel_menu_and_close                                ... ok
+test docking::columns::default_heights_give_way_to_the_group_that_fills_before_it_gets_less                           ... ok
+test docking::columns::every_docked_column_is_a_card_with_gutters_between_them                                        ... ok
+test docking::columns::only_the_last_open_group_fills_the_column                                                      ... ok
+test docking::columns::clicking_a_tab_in_an_open_flyout_switches_the_bound_panel_and_its_body                         ... ok
+test docking::columns::only_the_tool_rail_is_a_card_with_stepped_cards                                                ... ok
+test docking::columns::rail_icons_stay_beside_the_expanded_column_and_the_open_panels_icon_collapses_it               ... ok
+test docking::columns::rail_footer_stays_clear_of_icons_on_either_dock_side                                           ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 606 filtered out; finished in 4.11s
+

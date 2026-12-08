@@ -1,0 +1,62 @@
+name: PdfCraft Preferences and zoom verification
+
+on:
+  push:
+    branches: [qa/fork1-preferences-and-zoom]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Test the focused fixes on d8e385a05
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CRAFT_I18N_REQUIRED: 1
+      CRAFT_FONTS_REQUIRED: 1
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Check out the focused fixes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: d8e385a05fcb5b542ddcd0ab3bad7927deb9fe55
+          persist-credentials: false
+      - name: Check out the pinned translations
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: storytold/craft-i18n
+          ref: 866aff71dd63d8369eb100b9c432b5af1400c22a
+          path: .qa-inputs/i18n
+          persist-credentials: false
+      - name: Check out the pinned fonts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: .qa-inputs/fonts
+          persist-credentials: false
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev xauth xvfb
+          rustup toolchain install stable --profile minimal --component rustfmt
+      - name: Check formatting and run the four affected tests
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = d8e385a05fcb5b542ddcd0ab3bad7927deb9fe55
+          export CRAFT_I18N_DIR="$PWD/.qa-inputs/i18n"
+          export CRAFT_FONTS_DIR="$PWD/.qa-inputs/fonts"
+          cargo +stable fmt -p pdfcraft-ui-egui --check
+          xvfb-run -a cargo +stable test --locked -p pdfcraft-ui-egui --test it -- date_format:: | tee "$RUNNER_TEMP/dates.log"
+          grep -F 'test date_format::a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first ... ok' "$RUNNER_TEMP/dates.log"
+          grep -F 'test date_format::month_names_follow_the_date_language_or_else_the_interface_language ... ok' "$RUNNER_TEMP/dates.log"
+          xvfb-run -a cargo +stable test --locked -p pdfcraft-ui-egui --test it -- --exact view::the_rail_zoom_field_sets_a_typed_zoom | tee "$RUNNER_TEMP/zoom.log"
+          grep -F 'test result: ok. 1 passed; 0 failed;' "$RUNNER_TEMP/zoom.log"
+          xvfb-run -a cargo +stable test --locked -p pdfcraft-ui-egui --test page_shadows -- --exact checkbox_and_multiple_documents_do_not_edit_pdf_state | tee "$RUNNER_TEMP/shadows.log"
+          grep -F 'test result: ok. 1 passed; 0 failed;' "$RUNNER_TEMP/shadows.log"

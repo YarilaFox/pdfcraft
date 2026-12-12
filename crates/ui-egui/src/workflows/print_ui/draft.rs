@@ -580,6 +580,7 @@ impl PrintDraft {
             .chain(Some(print::paper_media_option((!self.paper_is_custom()).then(|| self.paper_name()).as_deref(), self.paper_size())))
             .collect(),
             driver_settings: None,
+            windows_route: Default::default(),
         }
     }
 }

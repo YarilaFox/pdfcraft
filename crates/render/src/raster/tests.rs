@@ -5280,22 +5280,28 @@ fn jbig2_new_symbols_count_towards_a_pages_bound() {
     assert!(!jbig2_image_draws(&stream(300)), "of 300 rows they don't");
 }
 
-/// New symbols are held to what the page has left, headers included, not to the whole bound. These
-/// two regions leave it 512 words, and the dictionary after them exports nothing, so only that
-/// check can refuse it.
+/// Two padded bitmaps of 2^28 pixels allow 2 * ceil((2^28 + 65535 * 31) / 32) pixel words.
+/// The three regions below use 512 words per row, leaving 512 words minus one extra bitmap
+/// header and its 32-word entry. The dictionary exports nothing, so only the new symbols count.
 #[test]
 fn jbig2_new_symbols_are_held_to_what_a_page_has_left() {
     let stream = |dictionary: &[u8]| {
         let mut stream = black_jbig2_page();
         jbig2_segment(&mut stream, 1, 36, &[], &jbig2_white_region(16384, 16384));
         jbig2_segment(&mut stream, 2, 36, &[], &jbig2_white_region(16384, 16383));
-        jbig2_segment(&mut stream, 3, 0, &[], dictionary);
+        jbig2_segment(&mut stream, 3, 36, &[], &jbig2_white_region(16384, 248));
+        jbig2_segment(&mut stream, 4, 0, &[], dictionary);
         stream
     };
-    assert!(jbig2_image_draws(&stream(&narrow_jbig2_dictionary(1, 100))), "100 rows fit");
-    assert!(!jbig2_image_draws(&stream(&narrow_jbig2_dictionary(1, 1000))), "1,000 rows don't");
-    assert!(jbig2_image_draws(&stream(&zero_width_jbig2_dictionary(10, false))), "10 headers fit");
-    assert!(!jbig2_image_draws(&stream(&zero_width_jbig2_dictionary(100, false))), "100 headers don't");
+    // A one-column symbol needs one word per row plus its header. A zero-width symbol needs only the header.
+    let header = if cfg!(target_pointer_width = "64") { 12 } else { 8 };
+    let remaining = 512 - 32 - header;
+    let rows = remaining - header;
+    let headers = remaining / header;
+    assert!(jbig2_image_draws(&stream(&narrow_jbig2_dictionary(1, rows))), "{rows} rows fit");
+    assert!(!jbig2_image_draws(&stream(&narrow_jbig2_dictionary(1, rows + 1))), "one more row doesn't");
+    assert!(jbig2_image_draws(&stream(&zero_width_jbig2_dictionary(headers, false))), "{headers} headers fit");
+    assert!(!jbig2_image_draws(&stream(&zero_width_jbig2_dictionary(headers + 1, false))), "one more header doesn't");
 }
 
 /// Pattern dictionaries count towards the bound, with no shifted copies to do it for them: at 44

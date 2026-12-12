@@ -1045,8 +1045,8 @@ impl craft::host::Files for DiskWrites {
         self.0.forget(id);
     }
 
-    fn pick_pending(&self) -> bool {
-        self.0.pick_pending()
+    fn pending_pick(&self) -> Option<craft::host::PendingPick> {
+        self.0.pending_pick()
     }
 
     fn read(&self, path: &std::path::Path) -> Result<Vec<u8>, craft::host::FileError> {

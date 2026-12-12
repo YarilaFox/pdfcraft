@@ -1,0 +1,83 @@
+name: PdfCraft Restore and print verification
+
+on:
+  push:
+    branches: [qa/fork1-restore-6421e6f5]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'YarilaFox/pdfcraft'
+    name: Verify caption and mock printing on 6421e6f5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      CRAFT_I18N_REQUIRED: '1'
+      CRAFT_FONTS_REQUIRED: '1'
+      CRAFT_I18N_DIR: ${{ github.workspace }}/.qa-inputs/i18n
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/.qa-inputs/fonts
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - name: Check out the PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 6421e6f5c566aa7fe1f364c429bd02f098a0fba4
+          persist-credentials: false
+      - name: Verify sources as in PdfCraft CI
+        uses: storytold/craft-common-actions/actions/check-git-sources@6724f2648380a9aebd264e87b587ad4505a05193
+      - name: Check out pinned translations
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: storytold/craft-i18n
+          ref: 866aff71dd63d8369eb100b9c432b5af1400c22a
+          path: .qa-inputs/i18n
+          persist-credentials: false
+      - name: Check out pinned fonts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: .qa-inputs/fonts
+          persist-credentials: false
+      - name: Check revisions and install native dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = 6421e6f5c566aa7fe1f364c429bd02f098a0fba4
+          test "$(git -C "$CRAFT_I18N_DIR" rev-parse HEAD)" = "$(cat craft-i18n.rev)"
+          test "$(git -C "$CRAFT_FONTS_DIR" rev-parse HEAD)" = b076417b5880bd4154bd22f00695b1d28c6bea83
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev qpdf poppler-utils xvfb libxkbcommon-x11-0 xauth libudev-dev libfontconfig1-dev
+          rustup toolchain install stable --profile minimal --component rustfmt
+      - name: Check formatting and PDF dependencies
+        run: |
+          cargo +stable fmt --all --check
+          cargo +stable run --locked -p xtask -- pdf-deps
+      - name: Verify automation print options
+        run: |
+          trial=printing::tests::spool_job_does_not_duplicate_media_option
+          cargo +stable test --locked -p pdfcraft-automation --lib -- --exact "$trial" | tee "$RUNNER_TEMP/automation.log"
+          grep -Fx "test $trial ... ok" "$RUNNER_TEMP/automation.log"
+      - name: Verify simulated Windows hover and mock printer behavior
+        run: |
+          trials=(
+            ui::windows_client_leave_keeps_the_maximize_hover
+            print::printing_landscape_sheets_tells_cups_to_turn_them
+            print::a_named_custom_paper_requests_its_dimensions_from_the_spooler
+            print::print_button_waits_for_automatic_paper_detection_before_submission
+            print::gated_paper_detection_enables_print_after_worker_finishes
+            print::gated_paper_detection_blocks_print_on_printer_switch_reuse_until_resolved
+          )
+          xvfb-run -a cargo +stable test --locked -p pdfcraft-ui-egui --test it -- --test-threads=1 --exact "${trials[@]}" | tee "$RUNNER_TEMP/ui.log"
+          for trial in "${trials[@]}"; do
+            grep -Fx "test $trial ... ok" "$RUNNER_TEMP/ui.log"
+          done
